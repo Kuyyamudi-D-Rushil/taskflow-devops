@@ -39,7 +39,7 @@ jobs:
         env:
           FLASK_ENV: testing
           TEST_DATABASE_URL: "sqlite:///:memory:"
-        run: pytest --cov=taskflow --cov-report=term-missing --cov-report=xml
+        run: python -m pytest --cov=taskflow --cov-report=term-missing --cov-report=xml
 
       - name: Run pip-audit dependency security scan
         run: pip-audit -r requirements.txt
