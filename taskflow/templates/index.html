@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskFlow — DevOps Task Management Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">TF</span>
+          <div>
+            <h1 class="brand-name">TaskFlow</h1>
+            <p class="brand-sub">CI/CD Task Manager</p>
+          </div>
+        </div>
+        <button class="icon-btn mobile-close" id="closeSidebarBtn" aria-label="Close navigation">&times;</button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Task Views">
+        <button class="nav-item active" data-filter-status="all" data-filter-priority="all">
+          <span>All Tasks</span>
+          <span class="nav-badge" id="navTotal">{{ stats.total }}</span>
+        </button>
+        <button class="nav-item" data-filter-status="pending" data-filter-priority="all">
+          <span>Pending</span>
+          <span class="nav-badge" id="navPending">{{ stats.pending }}</span>
+        </button>
+        <button class="nav-item" data-filter-status="completed" data-filter-priority="all">
+          <span>Completed</span>
+          <span class="nav-badge" id="navCompleted">{{ stats.completed }}</span>
+        </button>
+        <button class="nav-item" data-filter-status="pending" data-filter-priority="high">
+          <span>High Priority</span>
+          <span class="nav-badge" id="navHighPriority">{{ stats.high_priority_pending }}</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="health-card" id="healthCard">
+          <div class="health-row">
+            <span class="status-dot healthy" id="healthDot"></span>
+            <span class="health-label" id="healthText">System Healthy</span>
+          </div>
+          <p class="meta-line">Version: <strong>{{ app_version }}</strong></p>
+          <p class="meta-line">Commit: <code>{{ git_sha[:7] }}</code></p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-menu-btn" id="openSidebarBtn" aria-label="Open navigation">
+            &#9776;
+          </button>
+          <div>
+            <h2 class="page-title">Task Dashboard</h2>
+            <p class="page-subtitle">Manage deliverables with automated CI/CD verification</p>
+          </div>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="checkHealthBtn" type="button">
+          Verify Health
+        </button>
+      </header>
+
+      <main class="content">
+        <!-- Toast Banner -->
+        <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+        <!-- Summary Statistics -->
+        <section class="stats-grid" aria-label="Task Statistics">
+          <article class="stat-card">
+            <span class="stat-label">Total Tasks</span>
+            <strong class="stat-value" id="statTotal">{{ stats.total }}</strong>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Pending</span>
+            <strong class="stat-value text-amber" id="statPending">{{ stats.pending }}</strong>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Completed</span>
+            <strong class="stat-value text-green" id="statCompleted">{{ stats.completed }}</strong>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Completion Rate</span>
+            <strong class="stat-value text-blue" id="statRate">{{ stats.completion_rate }}%</strong>
+          </article>
+        </section>
+
+        <!-- Workspace Grid: Create Form + Task List -->
+        <section class="workspace-grid">
+          <!-- Create Task Form -->
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Create New Task</h3>
+            </div>
+            <form id="createTaskForm" class="task-form" novalidate>
+              <div class="form-group">
+                <label for="taskTitle">Title <span class="required">*</span></label>
+                <input
+                  type="text"
+                  id="taskTitle"
+                  name="title"
+                  maxlength="140"
+                  placeholder="e.g., Configure Render health check"
+                  required
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="taskDescription">Description</label>
+                <textarea
+                  id="taskDescription"
+                  name="description"
+                  rows="3"
+                  maxlength="2000"
+                  placeholder="Optional implementation details..."
+                ></textarea>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="taskPriority">Priority</label>
+                  <select id="taskPriority" name="priority">
+                    <option value="low">Low</option>
+                    <option value="medium" selected>Medium</option>
+                    <option value="high">High</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="taskDueDate">Due Date</label>
+                  <input type="date" id="taskDueDate" name="due_date" />
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-block" id="createSubmitBtn">
+                Add Task
+              </button>
+            </form>
+          </div>
+
+          <!-- Task List & Controls -->
+          <div class="panel">
+            <div class="panel-header panel-header-wrap">
+              <h3>Tasks</h3>
+              <div class="filter-bar">
+                <input
+                  type="search"
+                  id="searchInput"
+                  class="search-input"
+                  placeholder="Search tasks..."
+                  aria-label="Search tasks"
+                />
+                <select id="statusFilter" aria-label="Filter by status">
+                  <option value="all">All Statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="completed">Completed</option>
+                </select>
+                <select id="priorityFilter" aria-label="Filter by priority">
+                  <option value="all">All Priorities</option>
+                  <option value="high">High</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm" id="resetFiltersBtn">
+                  Reset
+                </button>
+              </div>
+            </div>
+
+            <div id="taskList" class="task-list"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Edit Task Modal -->
+  <div class="modal-backdrop hidden" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="editModalTitle">Edit Task</h3>
+        <button type="button" class="icon-btn" id="closeEditModalBtn" aria-label="Close modal">&times;</button>
+      </div>
+      <form id="editTaskForm" class="task-form" novalidate>
+        <input type="hidden" id="editTaskId" />
+        <div class="form-group">
+          <label for="editTaskTitle">Title <span class="required">*</span></label>
+          <input type="text" id="editTaskTitle" maxlength="140" required />
+        </div>
+        <div class="form-group">
+          <label for="editTaskDescription">Description</label>
+          <textarea id="editTaskDescription" rows="3" maxlength="2000"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="editTaskPriority">Priority</label>
+            <select id="editTaskPriority">
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editTaskStatus">Status</label>
+            <select id="editTaskStatus">
+              <option value="pending">Pending</option>
+              <option value="completed">Completed</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="editTaskDueDate">Due Date</label>
+          <input type="date" id="editTaskDueDate" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="cancelEditBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    window.__INITIAL_TASKS__ = {{ tasks | tojson }};
+    window.__INITIAL_STATS__ = {{ stats | tojson }};
+  </script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
