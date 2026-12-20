@@ -121,12 +121,26 @@ jobs:
             STATUS=$(echo "${RESPONSE}" | tail -n1)
 
             echo "Attempt ${attempt}/${MAX_ATTEMPTS} - HTTP ${STATUS}"
-            if [[ "${STATUS}" == "200" ]] && echo "${BODY}" | grep -q '"status":"healthy"'; then
-              if echo "${BODY}" | grep -q "\"commit\":\"${EXPECTED_SHA}\""; then
+            if [[ "${STATUS}" == "200" ]]; then
+              RESULT=$(BODY="${BODY}" EXPECTED_SHA="${EXPECTED_SHA}" python3 -c '
+          import json, os
+          try:
+              data = json.loads(os.environ["BODY"])
+          except Exception:
+              print("INVALID_JSON")
+              raise SystemExit(0)
+          if data.get("status") != "healthy":
+              print("UNHEALTHY")
+          elif data.get("commit") != os.environ["EXPECTED_SHA"]:
+              print("OLD_COMMIT:" + str(data.get("commit")))
+          else:
+              print("OK")
+          ')
+              if [[ "${RESULT}" == "OK" ]]; then
                 echo "Deployment verified: application is healthy on commit ${EXPECTED_SHA}."
                 exit 0
               fi
-              echo "Service is healthy, waiting for new commit ${EXPECTED_SHA} to roll out..."
+              echo "Waiting for rollout (${RESULT})..."
             fi
             sleep "${SLEEP_SECONDS}"
           done
